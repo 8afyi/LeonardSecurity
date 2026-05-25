@@ -20,10 +20,15 @@ Usage:
   ./leonard-security.sh capture    Take one timestamped camera snapshot
   ./leonard-security.sh uninstall  Remove the cron job
 
-Snapshots are saved in:
-  ${PICTURES_DIR}
-
-Snapshots older than ${MAX_AGE_DAYS} days are deleted after each capture.
+Current settings:
+  PICTURES_DIR=${PICTURES_DIR}
+  CAMERA_DEVICE=${CAMERA_DEVICE}
+  LOG_FILE=${LOG_FILE}
+  SNAPSHOT_FREQUENCY=${SNAPSHOT_FREQUENCY}
+  MAX_AGE_DAYS=${MAX_AGE_DAYS}
+  SCRIPT_PATH=${SCRIPT_PATH}
+  CRON_MARKER=${CRON_MARKER}
+  CRON_JOB=${CRON_JOB}
 USAGE
 }
 
