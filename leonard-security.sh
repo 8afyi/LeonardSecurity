@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PICTURES_DIR="${HOME}/Pictures/LeonardSecurity"
-CAMERA_DEVICE="/dev/video0"
-LOG_FILE="${HOME}/.leonard-security.log"
-SNAPSHOT_FREQUENCY="${SNAPSHOT_FREQUENCY:-* * * * *}"
-MAX_AGE_DAYS="${MAX_AGE_DAYS:-7}"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PATH="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
+CONFIG_FILE="${LEONARD_SECURITY_CONFIG:-${SCRIPT_DIR}/leonard-security.conf}"
+
+if [[ -f "${CONFIG_FILE}" ]]; then
+  # shellcheck source=/dev/null
+  source "${CONFIG_FILE}"
+fi
+
+: "${PICTURES_DIR:=${HOME}/Pictures/LeonardSecurity}"
+: "${CAMERA_DEVICE:=/dev/video0}"
+: "${LOG_FILE:=${HOME}/.leonard-security.log}"
+: "${SNAPSHOT_FREQUENCY:=* * * * *}"
+: "${MAX_AGE_DAYS:=7}"
 
 CRON_MARKER="# Leonard Security camera snapshot"
-CRON_JOB="${SNAPSHOT_FREQUENCY} MAX_AGE_DAYS=${MAX_AGE_DAYS} \"${SCRIPT_PATH}\" capture >> \"${LOG_FILE}\" 2>&1"
+CRON_JOB="${SNAPSHOT_FREQUENCY} LEONARD_SECURITY_CONFIG=\"${CONFIG_FILE}\" \"${SCRIPT_PATH}\" capture >> \"${LOG_FILE}\" 2>&1"
 
 usage() {
   cat <<USAGE
@@ -21,6 +27,7 @@ Usage:
   ./leonard-security.sh uninstall  Remove the cron job
 
 Current settings:
+  CONFIG_FILE=${CONFIG_FILE}
   PICTURES_DIR=${PICTURES_DIR}
   CAMERA_DEVICE=${CAMERA_DEVICE}
   LOG_FILE=${LOG_FILE}
@@ -39,6 +46,26 @@ require_command() {
     echo "Missing required command: ${command_name}" >&2
     exit 1
   fi
+}
+
+write_config_file_if_missing() {
+  if [[ -f "${CONFIG_FILE}" ]]; then
+    return
+  fi
+
+  mkdir -p "$(dirname "${CONFIG_FILE}")"
+
+  {
+    printf '# Leonard Security settings\n'
+    printf '# This file is not tracked by Git, so local settings survive script updates.\n\n'
+    printf 'PICTURES_DIR=%q\n' "${PICTURES_DIR}"
+    printf 'CAMERA_DEVICE=%q\n' "${CAMERA_DEVICE}"
+    printf 'LOG_FILE=%q\n' "${LOG_FILE}"
+    printf 'SNAPSHOT_FREQUENCY=%q\n' "${SNAPSHOT_FREQUENCY}"
+    printf 'MAX_AGE_DAYS=%q\n' "${MAX_AGE_DAYS}"
+  } > "${CONFIG_FILE}"
+
+  echo "Created config file: ${CONFIG_FILE}"
 }
 
 validate_max_age_days() {
@@ -94,6 +121,7 @@ install_cron_job() {
   require_command ffmpeg
   validate_max_age_days
 
+  write_config_file_if_missing
   mkdir -p "${PICTURES_DIR}"
 
   local current_cron
