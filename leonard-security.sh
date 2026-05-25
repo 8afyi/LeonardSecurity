@@ -5,12 +5,13 @@ PICTURES_DIR="${HOME}/Pictures/LeonardSecurity"
 CAMERA_DEVICE="/dev/video0"
 LOG_FILE="${HOME}/.leonard-security.log"
 SNAPSHOT_FREQUENCY="${SNAPSHOT_FREQUENCY:-* * * * *}"
+MAX_AGE_DAYS="${MAX_AGE_DAYS:-7}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PATH="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 
 CRON_MARKER="# Leonard Security camera snapshot"
-CRON_JOB="${SNAPSHOT_FREQUENCY} \"${SCRIPT_PATH}\" capture >> \"${LOG_FILE}\" 2>&1"
+CRON_JOB="${SNAPSHOT_FREQUENCY} MAX_AGE_DAYS=${MAX_AGE_DAYS} \"${SCRIPT_PATH}\" capture >> \"${LOG_FILE}\" 2>&1"
 
 usage() {
   cat <<USAGE
@@ -21,6 +22,8 @@ Usage:
 
 Snapshots are saved in:
   ${PICTURES_DIR}
+
+Snapshots older than ${MAX_AGE_DAYS} days are deleted after each capture.
 USAGE
 }
 
@@ -33,8 +36,16 @@ require_command() {
   fi
 }
 
+validate_max_age_days() {
+  if [[ ! "${MAX_AGE_DAYS}" =~ ^[0-9]+$ ]]; then
+    echo "MAX_AGE_DAYS must be a whole number of days." >&2
+    exit 1
+  fi
+}
+
 capture_snapshot() {
   require_command ffmpeg
+  validate_max_age_days
 
   mkdir -p "${PICTURES_DIR}"
 
@@ -42,6 +53,16 @@ capture_snapshot() {
   filename="$(date +%y%m%d-%H%M%S).jpg"
 
   ffmpeg -hide_banner -loglevel error -nostdin -f v4l2 -i "${CAMERA_DEVICE}" -frames:v 1 -update 1 "${PICTURES_DIR}/${filename}"
+  delete_old_snapshots
+}
+
+delete_old_snapshots() {
+  require_command find
+
+  local max_age_minutes
+  max_age_minutes="$((MAX_AGE_DAYS * 24 * 60))"
+
+  find "${PICTURES_DIR}" -maxdepth 1 -type f -name '*.jpg' -mmin "+${max_age_minutes}" -delete
 }
 
 remove_existing_cron_job() {
@@ -66,6 +87,7 @@ remove_existing_cron_job() {
 install_cron_job() {
   require_command crontab
   require_command ffmpeg
+  validate_max_age_days
 
   mkdir -p "${PICTURES_DIR}"
 
