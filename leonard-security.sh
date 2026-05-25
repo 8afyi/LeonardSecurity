@@ -48,6 +48,16 @@ require_command() {
   fi
 }
 
+write_config_value() {
+  local name="$1"
+  local value="$2"
+
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+
+  printf '%s="%s"\n' "${name}" "${value}"
+}
+
 write_config_file_if_missing() {
   if [[ -f "${CONFIG_FILE}" ]]; then
     return
@@ -58,11 +68,11 @@ write_config_file_if_missing() {
   {
     printf '# Leonard Security settings\n'
     printf '# This file is not tracked by Git, so local settings survive script updates.\n\n'
-    printf 'PICTURES_DIR=%q\n' "${PICTURES_DIR}"
-    printf 'CAMERA_DEVICE=%q\n' "${CAMERA_DEVICE}"
-    printf 'LOG_FILE=%q\n' "${LOG_FILE}"
-    printf 'SNAPSHOT_FREQUENCY=%q\n' "${SNAPSHOT_FREQUENCY}"
-    printf 'MAX_AGE_DAYS=%q\n' "${MAX_AGE_DAYS}"
+    write_config_value PICTURES_DIR "${PICTURES_DIR}"
+    write_config_value CAMERA_DEVICE "${CAMERA_DEVICE}"
+    write_config_value LOG_FILE "${LOG_FILE}"
+    write_config_value SNAPSHOT_FREQUENCY "${SNAPSHOT_FREQUENCY}"
+    write_config_value MAX_AGE_DAYS "${MAX_AGE_DAYS}"
   } > "${CONFIG_FILE}"
 
   echo "Created config file: ${CONFIG_FILE}"
@@ -121,7 +131,6 @@ install_cron_job() {
   require_command ffmpeg
   validate_max_age_days
 
-  write_config_file_if_missing
   mkdir -p "${PICTURES_DIR}"
 
   local current_cron
@@ -154,6 +163,8 @@ uninstall_cron_job() {
 
   echo "Removed Leonard Security cron job."
 }
+
+write_config_file_if_missing
 
 case "${1:-}" in
   capture)
