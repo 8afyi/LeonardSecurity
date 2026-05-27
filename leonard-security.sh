@@ -91,10 +91,21 @@ capture_snapshot() {
 
   mkdir -p "${PICTURES_DIR}"
 
-  local filename
-  filename="$(date +%y%m%d-%H%M%S).jpg"
+  local snapshot_time filename overlay_text raw_snapshot
+  snapshot_time="$(date '+%y%m%d-%H%M%S|%Y-%m-%d %H-%M-%S')"
+  filename="${snapshot_time%%|*}.jpg"
+  overlay_text="${snapshot_time#*|}"
+  raw_snapshot="${PICTURES_DIR}/.${filename}.raw.jpg"
 
-  ffmpeg -hide_banner -loglevel error -nostdin -f v4l2 -i "${CAMERA_DEVICE}" -frames:v 1 -update 1 "${PICTURES_DIR}/${filename}"
+  ffmpeg -hide_banner -loglevel error -nostdin -f v4l2 -i "${CAMERA_DEVICE}" \
+    -frames:v 1 -update 1 "${raw_snapshot}"
+
+  ffmpeg -hide_banner -loglevel error -nostdin -i "${raw_snapshot}" \
+    -frames:v 1 \
+    -vf "drawtext=text='${overlay_text}':x=w-tw-12:y=h-th-12:fontcolor=white:fontsize=24:box=1:boxcolor=black@0.55:boxborderw=6" \
+    -update 1 "${PICTURES_DIR}/${filename}"
+
+  rm -f "${raw_snapshot}"
   delete_old_snapshots
 }
 
